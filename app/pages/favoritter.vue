@@ -47,7 +47,8 @@ const loadFavorites = () => {
     if (process.client) {
       const savedFavorites = localStorage.getItem('almasKokken_favorites');
       if (savedFavorites) {
-        favorites.value = JSON.parse(savedFavorites);
+        // Adresserne har nu kun små bogstaver, så gamle favoritter rettes til
+        favorites.value = JSON.parse(savedFavorites).map((id) => id.toLowerCase());
         console.log('Loaded favorites:', favorites.value);
       }
     }

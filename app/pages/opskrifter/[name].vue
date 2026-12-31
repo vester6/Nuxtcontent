@@ -1,72 +1,32 @@
 <script setup>
 const route = useRoute();
-const name = route.params.name;
+const name = String(route.params.name);
 
-// Debug log
-console.log('Opskriftsside indlæst med params:', route.params);
+// Adresserne har små bogstaver. Gamle links som /opskrifter/Omeletter sendes videre
+if (name !== name.toLowerCase()) {
+  await navigateTo(`/opskrifter/${name.toLowerCase()}`, { redirectCode: 301 });
+}
 
-// Brug vores dedikerede API-endpoint med encode URI
-const { data: recipe, pending, error } = await useFetch(`/api/recipe?name=${encodeURIComponent(name)}`);
+// Storybloks editor åbner siden med en underskrift i adressen, som giver adgang til kladder
+const isEditor = '_storyblok' in route.query;
+const { data: recipe, pending, error } = await useFetch('/api/recipe', {
+  query: { ...(isEditor ? route.query : {}), name }
+});
 
-// Log resultatet
-console.log('API-svar modtaget:', recipe.value);
+const isMissing = computed(() => error.value?.statusCode === 404);
+if (error.value && import.meta.server) {
+  setResponseStatus(useRequestEvent(), isMissing.value ? 404 : 503);
+}
 
-// Hjælpefunktion til at hente billedet
-const getImage = () => {
-  if (recipe.value && recipe.value.image) {
-    return recipe.value.image;
-  }
-  return 'https://upload.wikimedia.org/wikipedia/commons/6/6d/Good_Food_Display_-_NCI_Visuals_Online.jpg';
-};
-
-// Hjælpefunktion til at formatere indholdet i et pænt layout
-const formatRecipeContent = () => {
-  if (!recipe.value || !recipe.value.body) return { ingredients: [], instructions: [] };
-  
-  const content = recipe.value.body;
-  
-  // Finder ingredienser og fremgangsmåde
-  const ingrediensMatch = content.match(/Ingredienser(.*?)(?=Fremgangsmåde|$)/s);
-  const fremgangsmådeMatch = content.match(/Fremgangsmåde(.*?)(?=Tips|$)/s);
-  const tipsMatch = content.match(/Tips(.*?)$/s);
-  
-  // Formaterer ingredienser
-  let ingredients = [];
-  if (ingrediensMatch && ingrediensMatch[1]) {
-    const ingrediensText = ingrediensMatch[1].trim()
-      .replace(/###|##|#/g, '')
-      .replace(/\*/g, '')
-      .trim();
-    
-    ingredients = ingrediensText.split(/\n|(?:-\s)/)
-      .filter(item => item.trim().length > 0)
-      .map(item => item.trim().replace(/^-\s*/, ''));
-  }
-  
-  // Formaterer fremgangsmåde
-  let instructions = [];
-  if (fremgangsmådeMatch && fremgangsmådeMatch[1]) {
-    const fremgangsmådeText = fremgangsmådeMatch[1].trim()
-      .replace(/###|##|#/g, '')
-      .replace(/\*\*/g, '')
-      .trim();
-    
-    instructions = fremgangsmådeText.split(/\d+\.\s+/)
-      .filter(item => item.trim().length > 0)
-      .map(item => item.trim());
-  }
-  
-  // Formaterer tips
-  let tips = '';
-  if (tipsMatch && tipsMatch[1]) {
-    tips = tipsMatch[1].trim()
-      .replace(/###|##|#/g, '')
-      .replace(/\*\*/g, '')
-      .trim();
-  }
-  
-  return { ingredients, instructions, tips };
-};
+// Vis rettelser med det samme, mens man skriver i Storyblok
+if (isEditor) {
+  useHead({ script: [{ src: 'https://app.storyblok.com/f/storyblok-v2-latest.js', onload: () => {
+    const bridge = new window.StoryblokBridge();
+    bridge.on('input', ({ story }) => {
+      if (story?.content?.component === 'opskrift') recipe.value = toRecipe(story);
+    });
+  } }] });
+}
 </script>
 
 <template>
@@ -77,76 +37,24 @@ const formatRecipeContent = () => {
       <p>Indlæser opskrift...</p>
     </div>
     
-    <!-- Vis fejlbesked hvis API returnerer en fejl -->
-    <div v-else-if="error || (recipe && recipe.error)" class="error-container">
-      <h2>Opskrift ikke fundet</h2>
-      <p>Vi kunne ikke finde opskriften "{{ name }}". Prøv at vælge en anden opskrift.</p>
+    <!-- Vis fejlbesked hvis opskriften ikke kan hentes -->
+    <div v-else-if="error" class="error-container">
+      <template v-if="isMissing">
+        <h2>Opskrift ikke fundet</h2>
+        <p>Vi kunne ikke finde opskriften "{{ name }}". Prøv at vælge en anden opskrift.</p>
+      </template>
+      <template v-else>
+        <h2>Opskriften kan ikke vises lige nu</h2>
+        <p>Prøv at genindlæse siden om lidt.</p>
+      </template>
       <a href="/" class="back-link">Tilbage til forsiden</a>
     </div>
     
     <!-- Vis opskriften når den er indlæst -->
-    <div v-else-if="recipe && !recipe.error" class="recipe-page">
+    <div v-else-if="recipe" class="recipe-page">
       <!-- Opskriftens header med billede og meta-info -->
       <div class="recipe-header">
-        <div class="recipe-image" :style="{ backgroundImage: `url(${getImage()})` }">
-          <!-- SVG mønster baggrund kun hvis der ikke er et billede -->
-          <div v-if="!recipe || !recipe.image || recipe.image === ''" class="pattern-overlay">
-            <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="recipe-checkerboard" x="0" y="0" width="120" height="120" patternUnits="userSpaceOnUse">
-                  <!-- Row 0 -->
-                  <rect width="20" height="20" x="0" y="0" fill="#c62828"/>
-                  <rect width="20" height="20" x="20" y="0" fill="#e57373"/>
-                  <rect width="20" height="20" x="40" y="0" fill="#c62828"/>
-                  <rect width="20" height="20" x="60" y="0" fill="#e57373"/>
-                  <rect width="20" height="20" x="80" y="0" fill="#c62828"/>
-                  <rect width="20" height="20" x="100" y="0" fill="#e57373"/>
-
-                  <!-- Row 1 -->
-                  <rect width="20" height="20" x="0" y="20" fill="#e57373"/>
-                  <rect width="20" height="20" x="20" y="20" fill="#ffffff"/>
-                  <rect width="20" height="20" x="40" y="20" fill="#e57373"/>
-                  <rect width="20" height="20" x="60" y="20" fill="#ffffff"/>
-                  <rect width="20" height="20" x="80" y="20" fill="#e57373"/>
-                  <rect width="20" height="20" x="100" y="20" fill="#ffffff"/>
-
-                  <!-- Row 2 -->
-                  <rect width="20" height="20" x="0" y="40" fill="#c62828"/>
-                  <rect width="20" height="20" x="20" y="40" fill="#e57373"/>
-                  <rect width="20" height="20" x="40" y="40" fill="#c62828"/>
-                  <rect width="20" height="20" x="60" y="40" fill="#e57373"/>
-                  <rect width="20" height="20" x="80" y="40" fill="#c62828"/>
-                  <rect width="20" height="20" x="100" y="40" fill="#e57373"/>
-
-                  <!-- Row 3 -->
-                  <rect width="20" height="20" x="0" y="60" fill="#e57373"/>
-                  <rect width="20" height="20" x="20" y="60" fill="#ffffff"/>
-                  <rect width="20" height="20" x="40" y="60" fill="#e57373"/>
-                  <rect width="20" height="20" x="60" y="60" fill="#ffffff"/>
-                  <rect width="20" height="20" x="80" y="60" fill="#e57373"/>
-                  <rect width="20" height="20" x="100" y="60" fill="#ffffff"/>
-
-                  <!-- Row 4 -->
-                  <rect width="20" height="20" x="0" y="80" fill="#c62828"/>
-                  <rect width="20" height="20" x="20" y="80" fill="#e57373"/>
-                  <rect width="20" height="20" x="40" y="80" fill="#c62828"/>
-                  <rect width="20" height="20" x="60" y="80" fill="#e57373"/>
-                  <rect width="20" height="20" x="80" y="80" fill="#c62828"/>
-                  <rect width="20" height="20" x="100" y="80" fill="#e57373"/>
-
-                  <!-- Row 5 -->
-                  <rect width="20" height="20" x="0" y="100" fill="#e57373"/>
-                  <rect width="20" height="20" x="20" y="100" fill="#ffffff"/>
-                  <rect width="20" height="20" x="40" y="100" fill="#e57373"/>
-                  <rect width="20" height="20" x="60" y="100" fill="#ffffff"/>
-                  <rect width="20" height="20" x="80" y="100" fill="#e57373"/>
-                  <rect width="20" height="20" x="100" y="100" fill="#ffffff"/>
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#recipe-checkerboard)" />
-            </svg>
-          </div>
-        </div>
+        <div class="recipe-image" :style="{ backgroundImage: `url(${recipe.image})` }"></div>
         <div class="recipe-header-content">
           <h1>{{ recipe.title }}</h1>
           <p class="recipe-description">{{ recipe.description }}</p>
@@ -174,7 +82,11 @@ const formatRecipeContent = () => {
           <div class="recipe-ingredients">
             <h2>Ingredienser</h2>
             <ul>
-              <li v-for="(ingredient, index) in formatRecipeContent().ingredients" :key="index">
+              <li
+                v-for="(ingredient, index) in recipe.ingredients"
+                :key="index"
+                :class="{ 'ingredient-heading': isIngredientHeading(ingredient) }"
+              >
                 {{ ingredient }}
               </li>
             </ul>
@@ -184,15 +96,15 @@ const formatRecipeContent = () => {
           <div class="recipe-instructions">
             <h2>Fremgangsmåde</h2>
             <ol>
-              <li v-for="(instruction, index) in formatRecipeContent().instructions" :key="index">
+              <li v-for="(instruction, index) in recipe.instructions" :key="index">
                 {{ instruction }}
               </li>
             </ol>
             
             <!-- Tips sektion -->
-            <div v-if="formatRecipeContent().tips" class="recipe-tips">
+            <div v-if="recipe.tips.length" class="recipe-tips">
               <h3>Tips</h3>
-              <p>{{ formatRecipeContent().tips }}</p>
+              <p v-for="(tip, index) in recipe.tips" :key="index">{{ tip }}</p>
             </div>
           </div>
         </div>
@@ -266,22 +178,7 @@ const formatRecipeContent = () => {
   overflow: hidden;
 }
 
-.pattern-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 1;
-  opacity: 0.3;
-  mix-blend-mode: multiply;
-}
 
-.pattern-overlay svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
 
 .recipe-header-content {
   padding: 20px;
@@ -362,6 +259,15 @@ const formatRecipeContent = () => {
   display: inline-block;
   width: 1em;
   margin-left: -1em;
+}
+
+.recipe-ingredients .ingredient-heading {
+  font-weight: 600;
+  border-bottom: none;
+}
+
+.recipe-ingredients .ingredient-heading::before {
+  content: none;
 }
 
 .recipe-instructions ol {

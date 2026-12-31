@@ -73,3 +73,9 @@ bun run preview
 ```
 
 Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+
+## Opskrifter i Storyblok
+
+Opskrifterne ligger i mappen "Opskrifter" i Storyblok-spacet Almaskoekken. Sitet viser de publicerede.
+
+Kopiér `.env.example` til `.env`, og indsæt spacets Preview-nøgle som `NUXT_STORYBLOK_TOKEN`. Samme variabel skal sættes i Netlify.
