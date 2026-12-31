@@ -24,3 +24,6 @@ logs
 !.env.example
 
 pnpm-lock.yaml
+
+# Lokalt https-certifikat til Storybloks editor
+.certs

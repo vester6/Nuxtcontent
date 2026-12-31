@@ -23,7 +23,11 @@ if (isEditor) {
   useHead({ script: [{ src: 'https://app.storyblok.com/f/storyblok-v2-latest.js', onload: () => {
     const bridge = new window.StoryblokBridge();
     bridge.on('input', ({ story }) => {
-      if (story?.content?.component === 'opskrift') recipe.value = toRecipe(story);
+      if (story?.content?.component !== 'opskrift') return;
+      // Behold mærkerne til klik, hvis Storyblok ikke sender dem med
+      const { editable } = recipe.value ?? {};
+      const updated = toRecipe(story);
+      recipe.value = { ...updated, editable: updated.editable ?? editable };
     });
   } }] });
 }
@@ -51,7 +55,7 @@ if (isEditor) {
     </div>
     
     <!-- Vis opskriften når den er indlæst -->
-    <div v-else-if="recipe" class="recipe-page">
+    <div v-else-if="recipe" v-bind="recipe.editable" class="recipe-page">
       <!-- Opskriftens header med billede og meta-info -->
       <div class="recipe-header">
         <div class="recipe-image" :style="{ backgroundImage: `url(${recipe.image})` }"></div>

@@ -14,6 +14,14 @@ function imageUrl(asset: any, size: string) {
   return /\.(jpe?g|png|webp|avif)$/i.test(url) ? `${url}/m/${size}` : url
 }
 
+/** Mærker, som Storybloks editor bruger til klik. Findes kun på kladder. */
+function editableAttributes(comment?: string) {
+  const json = comment?.match(/^<!--#storyblok#(.+)-->$/)?.[1]
+  if (!json) return undefined
+  const block = JSON.parse(json)
+  return { 'data-blok-c': json, 'data-blok-uid': `${block.id}-${block.uid}` }
+}
+
 export function toRecipeTeaser(story: any) {
   const c = story.content
   return {
@@ -39,6 +47,7 @@ export function toRecipe(story: any) {
     ingredients,
     instructions,
     tips: lines(c.tips),
+    editable: editableAttributes(c._editable),
     // Madplanens indkøbsliste læser ingredienserne herfra
     body: [
       '## Ingredienser',
