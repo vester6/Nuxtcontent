@@ -73,3 +73,19 @@ bun run preview
 ```
 
 Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+
+## Opskrifter i Storyblok
+
+Opskrifterne ligger i mappen "Opskrifter" i Storyblok-spacet Almaskoekken. Sitet viser de publicerede.
+
+Kopiér `.env.example` til `.env`, og indsæt spacets Preview-nøgle som `NUXT_STORYBLOK_TOKEN`. Samme variabel skal sættes i Netlify.
+
+### Se rettelser i Storybloks editor
+
+Editoren kræver https, også lokalt. Lav certifikatet én gang:
+
+```bash
+mkdir -p .certs && mkcert -cert-file .certs/localhost.pem -key-file .certs/localhost-key.pem localhost
+```
+
+Start derefter sitet med `npm run dev:storyblok`. Preview-adressen i Storyblok er `https://localhost:3020/`.

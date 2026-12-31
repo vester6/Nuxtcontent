@@ -43,11 +43,10 @@ const { data: allRecipes } = await useFetch('/api/recipes');
 const relatedRecipes = computed(() => {
   if (!allRecipes.value || !props.currentRecipe) return [];
   
-  // Hvis opskriften ikke har kategorier, returner 3 tilfældige opskrifter
+  // Hvis opskriften ikke har kategorier, returner de første 3 andre opskrifter
   if (!props.currentRecipe.categories || props.currentRecipe.categories.length === 0) {
     return allRecipes.value
       .filter(recipe => recipe.slug !== props.currentSlug)
-      .sort(() => 0.5 - Math.random())
       .slice(0, 3);
   }
   
@@ -70,14 +69,14 @@ const relatedRecipes = computed(() => {
     return relatedByCategory.slice(0, 3);
   }
   
-  // Hvis vi ikke har nok relaterede opskrifter, fyld op med tilfældige
+  // Hvis vi ikke har nok relaterede opskrifter, fyld op med andre.
+  // Rækkefølgen er fast, så server og browser viser de samme
   const remainingCount = 3 - relatedByCategory.length;
   const otherRecipes = allRecipes.value
     .filter(recipe => {
       return recipe.slug !== props.currentSlug && 
         !relatedByCategory.some(r => r.slug === recipe.slug);
     })
-    .sort(() => 0.5 - Math.random())
     .slice(0, remainingCount);
   
   return [...relatedByCategory, ...otherRecipes];

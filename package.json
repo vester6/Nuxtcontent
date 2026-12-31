@@ -6,6 +6,7 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev",
+    "dev:storyblok": "nuxt dev --host localhost --port 3020 --https --https.cert .certs/localhost.pem --https.key .certs/localhost-key.pem",
     "generate": "nuxt generate",
     "preview": "nuxt preview"
   },
